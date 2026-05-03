@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Source {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  type      String
+  domain    String
+  url       String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items IntelligenceItem[]
+}
+
+model IntelligenceItem {
+  id          String   @id @default(cuid())
+  sourceId    String
+  externalId  String?
+  title       String
+  url         String
+  author      String?
+  domain      String
+  rawCategory String?
+  publishedAt DateTime?
+  fetchedAt   DateTime @default(now())
+  rawContent  String
+  rawSummary  String?
+  contentHash String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  source   Source     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  analysis AIAnalysis?
+
+  @@unique([sourceId, externalId])
+  @@unique([sourceId, url])
+  @@index([url])
+  @@index([contentHash])
+  @@index([publishedAt])
+  @@index([domain])
+}
+
+model AIAnalysis {
+  id                   String            @id @default(cuid())
+  itemId               String            @unique
+  model                String
+  domain               String
+  category             String
+  oneSentenceSummary   String
+  summary              String
+  whyItMatters         String
+  importanceScore      Int
+  difficultyScore      Int
+  noveltyScore         Int
+  keyTermsJson         String
+  keyTermsExplainedJson String
+  careerSignal         String
+  businessSignal       String
+  investmentSignal     String
+  recommendedAction    String
+  createdAt            DateTime          @default(now())
+
+  item IntelligenceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([domain, category])
+  @@index([importanceScore])
+  @@index([recommendedAction])
+}
+
+model DailyRun {
+  id            String   @id @default(cuid())
+  startedAt     DateTime @default(now())
+  finishedAt    DateTime?
+  status        String
+  itemsFetched  Int      @default(0)
+  itemsAnalyzed Int      @default(0)
+  errorMessage  String?
+}
