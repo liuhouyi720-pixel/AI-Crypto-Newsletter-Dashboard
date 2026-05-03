@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { runFetchPipeline } from "../services/pipeline";
+import { getOpenAISettings, saveOpenAISettings } from "../services/settings";
 
 export const apiRouter = Router();
 
@@ -23,6 +24,41 @@ apiRouter.post("/fetch", async (req, res, next) => {
 
     const result = await runFetchPipeline(parsed);
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+const openAISettingsSchema = z.object({
+  apiKey: z.string().optional(),
+  model: z.string().optional()
+});
+
+apiRouter.get("/settings/openai", async (_req, res, next) => {
+  try {
+    const settings = await getOpenAISettings();
+    res.json({
+      hasApiKey: settings.hasApiKey,
+      keySource: settings.keySource,
+      model: settings.model
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+apiRouter.post("/settings/openai", async (req, res, next) => {
+  try {
+    const parsed = openAISettingsSchema.parse({
+      apiKey: req.body?.apiKey,
+      model: req.body?.model
+    });
+    const settings = await saveOpenAISettings(parsed);
+    res.json({
+      hasApiKey: settings.hasApiKey,
+      keySource: settings.keySource,
+      model: settings.model
+    });
   } catch (error) {
     next(error);
   }

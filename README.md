@@ -95,8 +95,14 @@ pnpm --filter @hub/web dev
 
 1. Open the web app.
 2. In Control Panel, choose domains (`AI`, `Crypto`) and set `limit`.
-3. Click **Fetch Today’s Intelligence**.
+3. Click **Fetch Today's Intelligence**.
 4. The server runs: source fetch -> dedupe -> OpenAI analysis -> SQLite storage.
+
+OpenAI API key setup in UI:
+1. In the dashboard, open **OpenAI Settings**.
+2. Paste your API key and optionally change model.
+3. Click **Save OpenAI Settings**.
+4. The key is saved locally in SQLite (`AppSetting` table).
 
 ## Implemented Sources (MVP)
 

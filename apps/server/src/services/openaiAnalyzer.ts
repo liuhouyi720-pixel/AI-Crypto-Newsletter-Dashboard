@@ -1,4 +1,3 @@
-import { env } from "../configEnv";
 import { AnalysisResult, Domain } from "../types/intelligence";
 
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
@@ -110,6 +109,8 @@ const validateAnalysis = (raw: AnalysisResult, domainHint: Domain, titleHint: st
 };
 
 interface AnalyzeInput {
+  apiKey?: string;
+  model?: string;
   title: string;
   rawContent: string;
   rawSummary?: string;
@@ -121,7 +122,7 @@ interface AnalyzeInput {
 export const analyzeWithOpenAI = async (
   input: AnalyzeInput
 ): Promise<{ analysis?: AnalysisResult; error?: string }> => {
-  if (!env.OPENAI_API_KEY) {
+  if (!input.apiKey) {
     return { error: "OPENAI_API_KEY is missing. Item stored without AI analysis." };
   }
 
@@ -140,10 +141,10 @@ export const analyzeWithOpenAI = async (
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`
+        Authorization: `Bearer ${input.apiKey}`
       },
       body: JSON.stringify({
-        model: env.OPENAI_MODEL,
+        model: input.model || "gpt-4.1-mini",
         temperature: 0.2,
         response_format: {
           type: "json_schema",

@@ -60,3 +60,9 @@ export interface AnalyticsSummary {
   topSources: Array<{ source: string; count: number }>;
   recommendedActionCounts: Array<{ recommendedAction: string; count: number }>;
 }
+
+export interface OpenAISettings {
+  hasApiKey: boolean;
+  keySource: "env" | "db" | "none";
+  model: string;
+}

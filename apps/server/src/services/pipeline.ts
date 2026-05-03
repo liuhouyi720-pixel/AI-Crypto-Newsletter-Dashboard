@@ -4,6 +4,7 @@ import { buildContentHash } from "./hash";
 import { analyzeWithOpenAI } from "./openaiAnalyzer";
 import { fetchArxivItems } from "./sources/arxiv";
 import { fetchCoinGeckoItems } from "./sources/coingecko";
+import { getOpenAISettings } from "./settings";
 import { DEFAULT_RSS_SOURCES, fetchRssItems } from "./sources/rss";
 
 const SOURCE_DEFINITIONS: Array<{ name: string; type: string; domain: DomainType; url: string }> = [
@@ -161,7 +162,11 @@ const saveAnalysis = async (itemId: string, model: string, analysis: AnalysisRes
   });
 };
 
-const saveItems = async (sourceIds: Map<string, string>, fetchedItems: FetchedItem[]): Promise<SaveResult> => {
+const saveItems = async (
+  sourceIds: Map<string, string>,
+  fetchedItems: FetchedItem[],
+  openAI: { apiKey?: string; model: string }
+): Promise<SaveResult> => {
   let analyzedCount = 0;
   let insertedCount = 0;
   const errors: string[] = [];
@@ -232,6 +237,8 @@ const saveItems = async (sourceIds: Map<string, string>, fetchedItems: FetchedIt
     }
 
     const { analysis, error } = await analyzeWithOpenAI({
+      apiKey: openAI.apiKey,
+      model: openAI.model,
       title: item.title,
       rawContent: item.rawContent,
       rawSummary: item.rawSummary || undefined,
@@ -246,7 +253,7 @@ const saveItems = async (sourceIds: Map<string, string>, fetchedItems: FetchedIt
     }
 
     if (analysis) {
-      await saveAnalysis(item.id, process.env.OPENAI_MODEL || "gpt-4.1-mini", analysis);
+      await saveAnalysis(item.id, openAI.model || "gpt-4.1-mini", analysis);
       analyzedCount += 1;
     }
   }
@@ -265,7 +272,8 @@ export const runFetchPipeline = async (options: RunOptions) => {
   try {
     const sourceIds = await ensureSources();
     const collected = await collectItems(options.domains, options.limit);
-    const saved = await saveItems(sourceIds, collected.items);
+    const openAI = await getOpenAISettings();
+    const saved = await saveItems(sourceIds, collected.items, { apiKey: openAI.apiKey, model: openAI.model });
 
     const allErrors = [...collected.errors, ...saved.errors];
     const status = allErrors.length > 0 ? "partial" : "success";

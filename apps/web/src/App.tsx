@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+ï»¿import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import { AnalyticsSummary, IntelligenceDetail, IntelligenceListItem } from "./types";
+import { AnalyticsSummary, IntelligenceDetail, IntelligenceListItem, OpenAISettings } from "./types";
 
 type FetchState = "idle" | "loading" | "success" | "error";
 
@@ -21,12 +21,25 @@ function App() {
   const [detail, setDetail] = useState<IntelligenceDetail | null>(null);
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
 
+  const [openAISettings, setOpenAISettings] = useState<OpenAISettings | null>(null);
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [modelInput, setModelInput] = useState("gpt-4.1-mini");
+  const [settingsState, setSettingsState] = useState<FetchState>("idle");
+  const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+
   const selectedItem = useMemo(() => items.find((item) => item.id === selectedId), [items, selectedId]);
 
   const refreshAll = async () => {
-    const [itemsData, summaryData] = await Promise.all([api.getItems(30), api.getSummary()]);
+    const [itemsData, summaryData, settingsData] = await Promise.all([
+      api.getItems(30),
+      api.getSummary(),
+      api.getOpenAISettings()
+    ]);
     setItems(itemsData);
     setSummary(summaryData);
+    setOpenAISettings(settingsData);
+    setModelInput(settingsData.model || "gpt-4.1-mini");
+
     if (itemsData.length > 0 && !selectedId) {
       setSelectedId(itemsData[0].id);
     }
@@ -70,14 +83,33 @@ function App() {
     }
   };
 
+  const saveSettings = async () => {
+    try {
+      setSettingsState("loading");
+      setSettingsMessage(null);
+
+      const payload = {
+        apiKey: apiKeyInput.trim().length > 0 ? apiKeyInput.trim() : undefined,
+        model: modelInput.trim().length > 0 ? modelInput.trim() : undefined
+      };
+
+      const settings = await api.saveOpenAISettings(payload);
+      setOpenAISettings(settings);
+      setApiKeyInput("");
+      setSettingsState("success");
+      setSettingsMessage("OpenAI settings saved.");
+    } catch (err) {
+      setSettingsState("error");
+      setSettingsMessage(err instanceof Error ? err.message : "Failed to save settings.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#f8fbff,_#f3f6fa_55%)] px-4 py-8 text-ink-950">
       <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6">
         <header className="panel p-6">
           <h1 className="text-3xl font-semibold tracking-tight">Personal Intelligence Hub</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            AI &amp; Crypto signals, explained and stored for analysis
-          </p>
+          <p className="mt-2 text-sm text-slate-600">AI &amp; Crypto signals, explained and stored for analysis</p>
         </header>
 
         <section className="panel">
@@ -86,11 +118,7 @@ function App() {
               <h2 className="text-lg font-semibold">Control Panel</h2>
               <div className="flex items-center gap-4 text-sm">
                 <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={domains.includes("AI")}
-                    onChange={() => toggleDomain("AI")}
-                  />
+                  <input type="checkbox" checked={domains.includes("AI")} onChange={() => toggleDomain("AI")} />
                   AI
                 </label>
                 <label className="flex items-center gap-2">
@@ -121,12 +149,62 @@ function App() {
                 onClick={runFetch}
                 disabled={fetchState === "loading"}
               >
-                {fetchState === "loading" ? "Fetching..." : "Fetch Today’s Intelligence"}
+                {fetchState === "loading" ? "Fetching..." : "Fetch Today's Intelligence"}
               </button>
               <span className="text-sm text-slate-600">Status: {fetchState}</span>
             </div>
           </div>
           {error ? <p className="mt-3 text-sm text-rose-700">{error}</p> : null}
+        </section>
+
+        <section className="panel">
+          <div className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">OpenAI Settings</h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Configure your API key here. It is stored locally in SQLite for this machine.
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[1fr_200px_auto] md:items-end">
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-slate-600">OpenAI API Key</span>
+                <input
+                  type="password"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder={openAISettings?.hasApiKey ? "Saved. Enter new key to replace." : "sk-..."}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-slate-600">Model</span>
+                <input
+                  value={modelInput}
+                  onChange={(e) => setModelInput(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+              <button
+                onClick={saveSettings}
+                disabled={settingsState === "loading"}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {settingsState === "loading" ? "Saving..." : "Save OpenAI Settings"}
+              </button>
+            </div>
+            <div className="text-xs text-slate-600">
+              <span>Key status: {openAISettings?.hasApiKey ? "configured" : "not configured"}</span>
+              <span className="mx-2">|</span>
+              <span>Source: {openAISettings?.keySource || "none"}</span>
+              <span className="mx-2">|</span>
+              <span>Model: {openAISettings?.model || modelInput}</span>
+            </div>
+            {settingsMessage ? (
+              <p className={settingsState === "error" ? "text-xs text-rose-700" : "text-xs text-emerald-700"}>
+                {settingsMessage}
+              </p>
+            ) : null}
+          </div>
         </section>
 
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -233,10 +311,7 @@ function App() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-3">
-                <SimpleTable
-                  title="Category Distribution"
-                  rows={summary.categoryCounts.map((c) => [c.category, String(c.count)])}
-                />
+                <SimpleTable title="Category Distribution" rows={summary.categoryCounts.map((c) => [c.category, String(c.count)])} />
                 <SimpleTable title="Top Sources" rows={summary.topSources.map((s) => [s.source, String(s.count)])} />
                 <SimpleTable
                   title="Recommended Actions"

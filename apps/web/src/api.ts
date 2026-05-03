@@ -1,4 +1,4 @@
-import { AnalyticsSummary, IntelligenceDetail, IntelligenceListItem } from "./types";
+import { AnalyticsSummary, IntelligenceDetail, IntelligenceListItem, OpenAISettings } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
 
@@ -28,5 +28,13 @@ export const api = {
 
   getItemById: (id: string) => request<IntelligenceDetail>(`/api/items/${id}`),
 
-  getSummary: () => request<AnalyticsSummary>("/api/analytics/summary")
+  getSummary: () => request<AnalyticsSummary>("/api/analytics/summary"),
+
+  getOpenAISettings: () => request<OpenAISettings>("/api/settings/openai"),
+
+  saveOpenAISettings: (payload: { apiKey?: string; model?: string }) =>
+    request<OpenAISettings>("/api/settings/openai", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    })
 };
